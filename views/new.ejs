@@ -1,0 +1,30 @@
+<!-- new.ejs -->
+
+<html>
+  <head>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <h1>This is new message</h1>
+    <nav>
+        <%- include('navbar', {}) %>
+    </nav>
+    <% if (locals.errors) {%>
+  <ul>
+    <% errors.forEach(function(error) { %>
+      <li><%= error.msg %></li>
+    <% }); %>
+  </ul>
+<% } %>
+    <form action="/new" method="POST">
+      <label for="author">Name: </label>
+      <input type="text" name="messageUser" id ="author">
+
+      <label for="text">Message: </label>
+      <input type="text" name="messageText" id ="text">
+
+      <button type="submit"> submit </button>
+    </form>
+
+  </body>
+</html>
