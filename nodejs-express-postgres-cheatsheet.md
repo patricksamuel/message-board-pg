@@ -60,9 +60,9 @@ app.listen(PORT, () => console.log(`Listening on port ${PORT}`));
 
 ```
 PORT=3000
-DBUSERNAME=admin
-DBPASSWORD=db
-DBDATABASE=top_messages
+DBUSERNAME= XXXXX
+DBPASSWORD= XXXXX
+DBDATABASE= XXXXX
 ```
 
 - No spaces around `=`
