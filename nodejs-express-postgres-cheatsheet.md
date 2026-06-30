@@ -364,7 +364,137 @@ createuser -s username        # create superuser role
 
 ---
 
-## 13. Common SQL
+## 13. Database & Table Setup
+
+**Create a database (from terminal):**
+```bash
+createdb myapp_db
+```
+
+**Or from inside psql:**
+```sql
+CREATE DATABASE myapp_db;
+\c myapp_db          -- switch into it
+```
+
+**Create tables with a one-to-many relationship:**
+```sql
+-- Parent table (the "one" side)
+CREATE TABLE categories (
+  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  name VARCHAR(255) NOT NULL,
+  description TEXT
+);
+
+-- Child table (the "many" side) — each item belongs to one category
+CREATE TABLE items (
+  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  name VARCHAR(255) NOT NULL,
+  description TEXT,
+  price DECIMAL(10,2),
+  quantity INTEGER DEFAULT 0,
+  category_id INTEGER REFERENCES categories(id),
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+```
+
+**Key concepts:**
+
+`GENERATED ALWAYS AS IDENTITY` — auto-incrementing ID, don't include it in INSERT statements.
+
+`REFERENCES categories(id)` — **foreign key**. This column must hold an `id` that exists in the `categories` table. Postgres rejects inserts with a `category_id` that doesn't match any category.
+
+`DEFAULT NOW()` — auto-fills with current timestamp if you don't pass a value.
+
+`DECIMAL(10,2)` — for money: 10 digits total, 2 after the decimal point. Never use `FLOAT` for prices.
+
+**Foreign key delete behaviors (what happens to items when their category is deleted):**
+```sql
+-- Default: block the delete if items still reference this category
+category_id INTEGER REFERENCES categories(id)
+
+-- CASCADE: delete the category AND all its items automatically
+category_id INTEGER REFERENCES categories(id) ON DELETE CASCADE
+
+-- SET NULL: keep the items, but set their category_id to NULL
+category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL
+```
+
+**Many-to-many (for reference — uses a join table):**
+```sql
+CREATE TABLE items (
+  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  name VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE categories (
+  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+  name VARCHAR(255) NOT NULL
+);
+
+-- Join table — each row is one item-category pairing
+CREATE TABLE item_categories (
+  item_id INTEGER REFERENCES items(id) ON DELETE CASCADE,
+  category_id INTEGER REFERENCES categories(id) ON DELETE CASCADE,
+  PRIMARY KEY (item_id, category_id)  -- prevents duplicate pairings
+);
+```
+
+**Querying across related tables — JOIN:**
+```sql
+-- Get all items with their category name
+SELECT items.*, categories.name AS category_name
+FROM items
+JOIN categories ON items.category_id = categories.id;
+
+-- Get all items in a specific category
+SELECT * FROM items WHERE category_id = $1;
+
+-- Get category with a count of its items
+SELECT categories.*, COUNT(items.id) AS item_count
+FROM categories
+LEFT JOIN items ON categories.id = items.category_id
+GROUP BY categories.id;
+```
+
+**In Node/pg:**
+```js
+exports.getItemsByCategory = async (categoryId) => {
+  const { rows } = await pool.query(
+    "SELECT * FROM items WHERE category_id = $1",
+    [categoryId]
+  );
+  return rows;
+};
+
+exports.getItemWithCategory = async (itemId) => {
+  const { rows } = await pool.query(
+    `SELECT items.*, categories.name AS category_name
+     FROM items
+     JOIN categories ON items.category_id = categories.id
+     WHERE items.id = $1`,
+    [itemId]
+  );
+  return rows[0];
+};
+```
+
+**Grant permissions on a new database (if using a non-owner role):**
+```bash
+psql -d myapp_db
+```
+```sql
+GRANT ALL ON SCHEMA public TO myrole;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO myrole;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO myrole;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO myrole;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO myrole;
+```
+Remember: dropping and recreating a database wipes all grants — re-run these each time.
+
+---
+
+## 14. Common SQL
 
 ```sql
 -- Database management
@@ -405,7 +535,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO myrole;
 
 ---
 
-## 14. Debugging Quick Reference
+## 15. Debugging Quick Reference
 
 | Symptom | Cause |
 |---|---|
@@ -422,7 +552,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO myrole;
 
 ---
 
-## 15. Project Structure
+## 16. Project Structure
 
 ```
 myapp/
